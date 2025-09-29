@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Marmara Üniversitesi – AEF Formasyon Asistanı</title>
+<style>
+  :root{--bg:#0b1220;--panel:#111a2a;--text:#eaf2ff;--muted:#9fb3d1;--accent:#5fa8ff;--line:#21314a}
+  *{box-sizing:border-box} body{margin:0;background:var(--bg);color:var(--text);font:16px/1.5 system-ui,-apple-system,Segoe UI,Roboto}
+  .wrap{max-width:920px;margin:auto;padding:24px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:16px;box-shadow:0 10px 30px rgba(0,0,0,.25)}
+  .header{padding:20px 20px 0}
+  .title{font-weight:700;font-size:20px;margin:0}
+  .subtitle{margin:6px 0 14px;color:var(--muted);font-size:14px}
+  .chat{padding:16px;height:420px;overflow:auto;border-top:1px solid var(--line);scroll-behavior:smooth}
+  .msg{display:flex;gap:10px;margin:10px 0}
+  .bot .bubble{background:#0f223e;border:1px solid #25456e}
+  .user .bubble{background:#1f2f49;border:1px solid #3b5a86}
+  .bubble{padding:12px 14px;border-radius:14px;max-width:78%}
+  .meta{font-size:12px;color:var(--muted);margin:2px 0 0 4px}
+  .input{display:flex;gap:10px;padding:12px;border-top:1px solid var(--line);background:rgba(0,0,0,.2)}
+  .input input{flex:1;padding:12px 14px;border-radius:12px;border:1px solid var(--line);background:#0d1524;color:var(--text)}
+  .input button{padding:12px 14px;border-radius:12px;border:1px solid #2c4f7c;background:var(--accent);color:#031024;font-weight:700;cursor:pointer}
+  .kb{display:flex;flex-wrap:wrap;gap:8px;padding:12px 16px}
+  .chip{border:1px solid var(--line);padding:8px 10px;border-radius:999px;background:#0e1a2e;color:var(--muted);font-size:13px;cursor:pointer}
+  .footer{display:flex;flex-wrap:wrap;gap:8px;padding:10px 16px;border-top:1px solid var(--line);background:#0b1220}
+  .btn{border:1px solid var(--line);padding:8px 10px;border-radius:10px;background:#0e1a2e;color:#cfe0ff;font-size:13px;text-decoration:none}
+  .small{font-size:12px;color:var(--muted);padding:4px 16px 14px}
+  .highlight{color:#bfe0ff}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="card" id="app">
+    <div class="header">
+      <h1 class="title">Marmara Üniversitesi – AEF Formasyon Asistanı</h1>
+      <p class="subtitle">Sık sorulan sorulara cevap verir; bulamazsa ilgili sayfaya yönlendirir.</p>
+    </div>
+    <div class="kb" id="chips"></div>
+    <div class="chat" id="chat"></div>
+    <div class="input">
+      <input id="q" placeholder="Sorunuzu yazın: Örn. 'Dersler nerede?'" />
+      <button id="send">Gönder</button>
+    </div>
+    <div class="footer">
+      <a class="btn" id="btn-duyuru" href="#" target="_blank">Duyurular</a>
+      <a class="btn" id="btn-kosullar" href="#" target="_blank">Başvuru Koşulları</a>
+      <a class="btn" id="btn-ucret" href="#" target="_blank">Ücret & Ödeme</a>
+      <a class="btn" id="btn-whatsapp" href="#" target="_blank">WhatsApp</a>
+      <a class="btn" id="btn-mail" href="#">E-posta</a>
+    </div>
+    <div class="small">İpucu: “<span class="highlight">başvuru</span>”, “<span class="highlight">dersler nerede</span>”, “<span class="highlight">ücret</span>”, “<span class="highlight">belge</span>”.</div>
+  </div>
+</div>
+
+<script>
+// ——— Basit ve sağlam sürüm (v5-fix) ————————————————————————
+(function(){
+  'use strict';
+  document.addEventListener('DOMContentLoaded', init);
+
+  function init(){
+    const SITE = {
+      email: "formasyon@marmara.edu.tr",
+      whatsapp: "https://wa.me/905426150617",
+      links: {
+        duyurular: "https://pf-aef.marmara.edu.tr/allnotices/archive",
+        kosullar:   "https://pf-aef.marmara.edu.tr/notice/2025-2026-egitim-ogretim-yili-pedagojik-formasyon-egitimi-basvurulari-hakkinda",
+        ucret:      "https://pf-aef.marmara.edu.tr/banka-hesap-numaramiz",
+        program:    "https://bys.marmara.edu.tr/v2/Account/Login?ReturnUrl=%2Fv2%2F",
+        evrak:      "https://pf-aef.marmara.edu.tr/dosya/aef/pf/2025/2025_kay%C4%B1t_KILAVUZU_v1(1).PDF",
+        sikca:      "#"
+      },
+      ofisSaatleri: "Hafta içi 17:00–22:00",
+      adres: "Marmara Üniveristesi Atatürk Eğitim Fakültesi Prof. Dr. Hikmet Savcı Binası (D-Blok) Göztepe/Kadıköy"
+    };
+
+    const chat = document.getElementById('chat');
+    const input = document.getElementById('q');
+    const sendBtn = document.getElementById('send');
+    const chips = document.getElementById('chips');
+
+    setHref('btn-duyuru', SITE.links.duyurular);
+    setHref('btn-kosullar', SITE.links.kosullar);
+    setHref('btn-ucret', SITE.links.ucret);
+    setHref('btn-whatsapp', SITE.whatsapp);
+    const m=document.getElementById('btn-mail'); if(m) m.href='mailto:'+SITE.email;
+
+    // Öneri çipleri
+    ["Başvuru","Kimler başvurabilir","Ücret","Dersler nerede","Gerekli belgeler"].forEach(t=>{
+      const b=document.createElement('button');
+      b.className='chip'; b.textContent=t;
+      b.onclick=()=>{ input.value=t; handleSend(); };
+      chips.appendChild(b);
+    });
+
+    greet();
+
+    if(sendBtn) sendBtn.onclick = handleSend;
+    if(input) input.addEventListener('keydown', e=>{ if(e.key==='Enter') handleSend(); });
+
+    // — KB (iki kritik düzeltme dahil) —
+    const KB = [
+      { id:'basvuru',
+        keywords:['başvuru','kayıt','takvim','ön başvuru','deadline','son tarih'],
+        answer:`<b>2025 başvuru/kayıt dönemi tamamlandı.</b><br>Bir sonraki dönem için lütfen <b>2026 duyurularını</b> düzenli olarak takip edin.`,
+        source:'Duyurular', link:SITE.links.duyurular },
+      { id:'kimler',
+        keywords:['kimler','uygunluk','koşullar','şartlar','mezuniyet','son sınıf'],
+        answer:`Eğitim fakültesi dışı <b>lisans mezunları</b> ve <b>son sınıf</b> öğrencileri başvurabilir.`,
+        source:'Başvuru Koşulları', link:SITE.links.kosullar },
+      { id:'ucret',
+        keywords:['ücret','harç','ödeme','taksit','iban'],
+        answer:`Güncel tutar, yöntem ve (varsa) taksit için “Ücret & Ödeme” sayfasına bakınız.`,
+        source:'Ücret & Ödeme', link:SITE.links.ucret },
+      { id:'yer',
+        // Geniş varyant seti: "dersler nerede" sorunu çözer
+        keywords:[
+          'dersler nerede','ders nerede','dersler nerede yapılacak','dersler hangi kampüste','dersler hangi binada',
+          'hangi bina','hangi kampüs','kampüs','bina','yer','derslik',
+          'göztepe','göztepe kampüsü','hikmet savcı','prof. dr. hikmet savcı','d blok','D Blok','D-Blok'
+        ],
+        answer:`Dersler <b>Göztepe Kampüsü</b> <b>Prof. Dr. Hikmet Savcı Binası</b> (<b>D Blok</b>) içinde yürütülür.`,
+        source:'Yer Bilgisi', link:SITE.links.program || SITE.links.duyurular },
+      { id:'belge',
+        keywords:['gerekli belgeler','evrak','başvuru evrak','kayıt evrak','transkript'],
+        answer:`Başvuru/Kayıt için gereken belgeler “Gerekli Belgeler” sayfasındadır.`,
+        source:'Gerekli Belgeler', link:SITE.links.evrak }
+    ];
+
+    function findAnswer(q){
+      const x = (q||'').toLowerCase();
+      let best=null, score=0;
+      KB.forEach(it=>{
+        let sc=0;
+        it.keywords.forEach(k=>{ if(x.includes(k.toLowerCase())) sc+=1; });
+        if(sc>score){ score=sc; best=it; }
+      });
+      return score>0 ? best : null;
+    }
+
+    function addMsg(text,who='bot'){
+      const row=document.createElement('div'); row.className='msg '+who;
+      const b=document.createElement('div'); b.className='bubble'; b.innerHTML=text;
+      row.appendChild(b); chat.appendChild(row); chat.scrollTop=chat.scrollHeight;
+    }
+    function greet(){ addMsg("Merhaba! Ben <b>Formasyon Asistanı</b>. Sorularınızı yazabilirsiniz."); }
+    function handleSend(){
+      const q=(input.value||'').trim(); if(!q) return;
+      addMsg(q,'user'); input.value='';
+      const ans=findAnswer(q);
+      if(ans){ addMsg(ans.answer+`<div class='meta'>Kaynak: ${ans.source} — <a href='${ans.link}' target='_blank'>Detay</a></div>`); }
+      else {
+        addMsg("Sorunuzu anlayamadım. Lütfen Duyurular ve Başvuru Koşulları sayfalarına göz atın.");
+      }
+    }
+    function setHref(id,url){ const el=document.getElementById(id); if(el) el.href=url; }
+  }
+})();
+</script>
+</body>
+</html>
